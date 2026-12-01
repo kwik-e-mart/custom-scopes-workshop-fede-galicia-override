@@ -30,7 +30,7 @@ run_handler() {
   run_handler
   [ "$status" -eq 0 ]
   [ "$(jq -c . <<<"$output")" = '{"plans":[{"const":"bronze","title":"bronze (5 TPS)"},{"const":"gold","title":"gold (20 TPS)"},{"const":"no-limits","title":"no-limits (sin límite)"}]}' ]
-  [ "$(cat "$CURL_CALLS_LOG")" = "GET https://api-subscriber-kuad-kuadrantorqs-dev.apps.paas-dev.bancogalicia.com.ar/v1/plans idem= auth=Bearer tok-123 timeouts=connectmax" ]
+  [ "$(cat "$CURL_CALLS_LOG")" = "GET $(jq -r .dev.subscriber "${BATS_TEST_DIRNAME}/../apim-urls.json")/v1/plans idem= auth=Bearer tok-123 timeouts=connectmax" ]
 }
 
 @test "el ambiente sale del service aunque venga con otro nombre" {
