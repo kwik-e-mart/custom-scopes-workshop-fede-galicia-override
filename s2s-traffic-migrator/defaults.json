@@ -11,12 +11,12 @@
       "APPS_DOMAIN": "apps.paas-dev.bancogalicia.com.ar"
     },
     "int": {
-      "PEER_CLUSTER": "",
-      "APPS_DOMAIN": ""
+      "PEER_CLUSTER": "arqc-epsilon-136",
+      "APPS_DOMAIN": "apps.paas-stg.bancogalicia.com.ar"
     },
     "qas": {
-      "PEER_CLUSTER": "",
-      "APPS_DOMAIN": ""
+      "PEER_CLUSTER": "eks-apps-qa-use1-01",
+      "APPS_DOMAIN": "apps.paas-qas.bancogalicia.com.ar"
     },
     "prd": {
       "PEER_CLUSTER": "",
@@ -34,15 +34,31 @@
     },
     "int": {
       "PEER_GATEWAY_HOST": "shard1.paas-stg.mesh-noprod.bancogalicia.com.ar",
-      "PEER_CLUSTER": ""
+      "PEER_CLUSTER": "paas-stg"
     },
     "qas": {
-      "PEER_GATEWAY_HOST": "",
-      "PEER_CLUSTER": ""
+      "PEER_GATEWAY_HOST": "shard1.paas-apps1-qa.mesh-noprod.bancogalicia.com.ar",
+      "PEER_CLUSTER": "paas-apps1-qapg",
+      "paas-apps1-qapg": {
+        "PEER_GATEWAY_HOST": "shard1.paas-apps1-qa.mesh-noprod.bancogalicia.com.ar",
+        "PEER_CLUSTER": "paas-apps1-qapg"
+      },
+      "paas-apps2-qapg": {
+        "PEER_GATEWAY_HOST": "shard1.paas-apps2-qa.mesh-noprod.bancogalicia.com.ar",
+        "PEER_CLUSTER": "paas-apps2-qapg"
+      },
+      "paas-apps3-qapg": {
+        "PEER_GATEWAY_HOST": "shard1.paas-apps3-qa.mesh-noprod.bancogalicia.com.ar",
+        "PEER_CLUSTER": "paas-apps3-qapg"
+      }
     },
     "prd": {
       "PEER_GATEWAY_HOST": "",
-      "PEER_CLUSTER": ""
+      "PEER_CLUSTER": "",
+      "paas-apps1-prdpg": {
+        "PEER_GATEWAY_HOST": "",
+        "PEER_CLUSTER": ""
+      }
     }
   }
 }

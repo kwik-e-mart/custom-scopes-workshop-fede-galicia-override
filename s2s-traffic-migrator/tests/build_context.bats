@@ -823,9 +823,11 @@ leer_vars_en() {  # <site> <environment> <nombres...>
 
 @test "un placeholder vacio se comporta como no configurado y NO tapa el valor global" {
   unset PEER_GATEWAY_HOST
-  leer_vars_en openshift int PEER_JWKS_URL PEER_INGRESS_HOST
+  local t="$BATS_TEST_TMPDIR/placeholder-vacio.json"
+  jq '.openshift.int.PEER_CLUSTER = ""' "${BATS_TEST_DIRNAME}/../defaults.json" >"$t" || false
+  leer_vars_meta openshift int "" "$t" PEER_JWKS_URL PEER_INGRESS_HOST
   [ "$status" -eq 0 ] || { echo "$output"; false; }
-  [[ "$output" != *"PEER_JWKS_URL=http"* ]] || false
+  [[ "$output" != *"PEER_JWKS_URL=http"* ]] || { echo "$output"; false; }
   [[ "$output" == *"PEER_INGRESS_HOST=s2s.ms.wd.bancogalicia.com.ar"* ]]
 }
 
@@ -881,4 +883,144 @@ leer_vars_en() {  # <site> <environment> <nombres...>
   [ "$status" -eq 0 ]
   [[ "$output" == *"el entorno del agente pisa la configuración del workflow"* ]] || false
   [[ "$output" == *"GATEWAY_NAMESPACE=ingress-ocp"* ]]
+}
+
+tabla_con_cluster() {  # <entorno> <cluster> <valor del cluster> [<peer cluster>]
+  local f="$BATS_TEST_TMPDIR/defaults-$1-$2.json"
+  jq --arg e "$1" --arg c "$2" --arg v "$3" --arg pc "${4:-}" \
+    '.["aws-us-east-1"][$e].PEER_GATEWAY_HOST = "shard1.generico.example.ar"
+     | .["aws-us-east-1"][$e].PEER_CLUSTER = "generico"
+     | .["aws-us-east-1"][$e][$c] = ({PEER_GATEWAY_HOST: $v}
+         + (if $pc == "" then {} else {PEER_CLUSTER: $pc} end))' \
+    "${BATS_TEST_DIRNAME}/../defaults.json" >"$f" || return 1
+  printf %s "$f"
+}
+
+leer_vars_meta() {  # <site> <entorno> <metadata json o ""> <tabla o ""> <nombres...>
+  local site="$1" entorno="$2" meta="$3" tabla="$4" expr="" n nf c
+  shift 4
+  for n in "$@"; do expr="${expr}echo ${n}=\$${n}; "; done
+  nf=$(jq -nc --argjson a "$ATTRS" --argjson p "$PARAMS" --arg s "$site" --arg e "$entorno" \
+    '{notification:{type:"create", service:{id:"svc-1", attributes:$a, dimensions:{site:$s, environment:$e}}, parameters:$p}}') || return 1
+  if [ -n "$meta" ]; then
+    c=$(ctx | jq -c --argjson m "$meta" '.namespace.metadata = $m') || return 1
+  else
+    c=$(ctx) || return 1
+  fi
+  if [ -n "$tabla" ]; then
+    CONTEXT="$c" NP_ACTION_CONTEXT="$nf" DEFAULTS_FILE="$tabla" \
+      run bash -c 'source "$1" >/dev/null; bash -c "$2"' _ "$BC" "$expr"
+  else
+    CONTEXT="$c" NP_ACTION_CONTEXT="$nf" \
+      run bash -c 'source "$1" >/dev/null; bash -c "$2"' _ "$BC" "$expr"
+  fi
+}
+
+@test "en EKS el bloque del cluster de la metadata le gana al del entorno" {
+  unset PEER_GATEWAY_HOST
+  t=$(tabla_con_cluster qas paas-apps1-qapg shard1.qapg.example.ar)
+  leer_vars_meta aws-us-east-1 qas '{"infrastructure":{"clusters":{"qas":"paas-apps1-qapg"}}}' "$t" PEER_GATEWAY_HOST
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"PEER_GATEWAY_HOST=shard1.qapg.example.ar"* ]]
+}
+
+@test "un cluster sin sub-bloque en la tabla cae al valor del entorno" {
+  unset PEER_GATEWAY_HOST
+  t=$(tabla_con_cluster qas paas-apps1-qapg shard1.qapg.example.ar)
+  leer_vars_meta aws-us-east-1 qas '{"infrastructure":{"clusters":{"qas":"paas-apps1-otro"}}}' "$t" PEER_GATEWAY_HOST
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"PEER_GATEWAY_HOST=shard1.generico.example.ar"* ]]
+}
+
+@test "sin metadata de infrastructure el valor es el mismo que hoy" {
+  unset PEER_GATEWAY_HOST
+  t=$(tabla_con_cluster qas paas-apps1-qapg shard1.qapg.example.ar)
+  leer_vars_meta aws-us-east-1 qas "" "$t" PEER_GATEWAY_HOST
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"PEER_GATEWAY_HOST=shard1.generico.example.ar"* ]]
+}
+
+@test "un PEER_GATEWAY_HOST declarado le gana al bloque del cluster" {
+  export PEER_GATEWAY_HOST=declarado.example.ar
+  t=$(tabla_con_cluster qas paas-apps1-qapg shard1.qapg.example.ar)
+  leer_vars_meta aws-us-east-1 qas '{"infrastructure":{"clusters":{"qas":"paas-apps1-qapg"}}}' "$t" PEER_GATEWAY_HOST
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"PEER_GATEWAY_HOST=declarado.example.ar"* ]]
+}
+
+@test "un sub-bloque con la clave vacia NO tapa el valor del entorno" {
+  unset PEER_GATEWAY_HOST
+  t=$(tabla_con_cluster qas paas-apps1-qapg "")
+  leer_vars_meta aws-us-east-1 qas '{"infrastructure":{"clusters":{"qas":"paas-apps1-qapg"}}}' "$t" PEER_GATEWAY_HOST
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"PEER_GATEWAY_HOST=shard1.generico.example.ar"* ]]
+}
+
+@test "una metadata malformada se trata como ausente y no aborta" {
+  unset PEER_GATEWAY_HOST
+  t=$(tabla_con_cluster qas paas-apps1-qapg shard1.qapg.example.ar)
+  leer_vars_meta aws-us-east-1 qas '{"infrastructure":{"clusters":"paas-apps1-qapg"}}' "$t" PEER_GATEWAY_HOST
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"PEER_GATEWAY_HOST=shard1.generico.example.ar"* ]]
+}
+
+@test "sin dimension environment la resolucion cae al global y no aborta" {
+  unset PEER_GATEWAY_HOST
+  leer_vars_meta openshift "" '{"infrastructure":{"clusters":{"qas":"paas-apps1-qapg"}}}' "" PEER_GATEWAY_HOST
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"PEER_GATEWAY_HOST=eks-backend.external"* ]]
+}
+
+@test "un nombre de cluster que colisiona con una clave no rompe el jq" {
+  unset PEER_GATEWAY_HOST
+  t=$(tabla_con_cluster qas paas-apps1-qapg shard1.qapg.example.ar)
+  leer_vars_meta aws-us-east-1 qas '{"infrastructure":{"clusters":{"qas":"PEER_GATEWAY_HOST"}}}' "$t" PEER_GATEWAY_HOST
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"PEER_GATEWAY_HOST=shard1.generico.example.ar"* ]]
+}
+
+@test "un DEFAULTS_FILE inexistente aborta en vez de seguir sin tabla" {
+  unset PEER_GATEWAY_HOST
+  leer_vars_meta aws-us-east-1 qas "" "$BATS_TEST_TMPDIR/no-existe.json" PEER_GATEWAY_HOST
+  [ "$status" -ne 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"no se pudo leer"* ]]
+}
+
+@test "la tabla declara el sub-bloque de cada cluster conocido de qas y prd" {
+  local f="${BATS_TEST_DIRNAME}/../defaults.json"
+  [ "$(jq -r '.["aws-us-east-1"].qas | keys_unsorted - ["PEER_GATEWAY_HOST","PEER_CLUSTER"] | join(",")' "$f")" \
+    = "paas-apps1-qapg,paas-apps2-qapg,paas-apps3-qapg" ]
+  [ "$(jq -r '.["aws-us-east-1"].prd["paas-apps1-prdpg"] | type' "$f")" = "object" ]
+}
+
+@test "un DEFAULTS_FILE vacio aborta en vez de caer a la tabla del repo" {
+  unset PEER_GATEWAY_HOST
+  CONTEXT="$(ctx)" NP_ACTION_CONTEXT="$(notif)" DEFAULTS_FILE="" \
+    run bash -c 'source "$1" >/dev/null; bash -c "$2"' _ "$BC" 'echo PEER_GATEWAY_HOST=$PEER_GATEWAY_HOST'
+  [ "$status" -ne 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"no se pudo leer"* ]]
+}
+
+@test "los sub-bloques por cluster solo declaran el par del peer" {
+  local f="${BATS_TEST_DIRNAME}/../defaults.json"
+  [ "$(jq -r '[.[] | to_entries[] | select(.key != "global") | .value | to_entries[]
+               | select(.value | type == "object") | .value | keys[]] | unique | join(",")' "$f")" \
+    = "PEER_CLUSTER,PEER_GATEWAY_HOST" ]
+}
+
+@test "un sub-bloque con PEER_GATEWAY_HOST declara tambien su PEER_CLUSTER" {
+  local f="${BATS_TEST_DIRNAME}/../defaults.json"
+  [ "$(jq -r '[.[] | to_entries[] | select(.key != "global") | .value | to_entries[]
+               | select(.value | type == "object") | .value
+               | select((.PEER_GATEWAY_HOST // "") != "" and (.PEER_CLUSTER // "") == "")] | length' "$f")" = "0" ]
+}
+
+@test "en EKS el sub-bloque del cluster tambien elige el JWKS del peer" {
+  unset PEER_GATEWAY_HOST PEER_CLUSTER PEER_JWKS_URL
+  local t
+  t=$(tabla_con_cluster qas paas-apps2-qapg shard1.apps2.example.ar paas-apps2-qapg)
+  leer_vars_meta aws-us-east-1 qas '{"infrastructure":{"clusters":{"qas":"paas-apps2-qapg"}}}' "$t" PEER_JWKS_URL
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *":8080/paas-apps2-qapg/"* ]] || { echo "$output"; false; }
+  [[ "$output" != *"/generico/"* ]]
 }
