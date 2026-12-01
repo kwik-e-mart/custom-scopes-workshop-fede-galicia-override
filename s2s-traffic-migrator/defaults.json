@@ -40,14 +40,24 @@
       "PEER_GATEWAY_HOST": "",
       "PEER_CLUSTER": "",
       "paas-apps1-qapg": {
-        "PEER_GATEWAY_HOST": ""
+        "PEER_GATEWAY_HOST": "shard1.paas-apps1-qa.mesh-noprod.bancogalicia.com.ar",
+        "PEER_CLUSTER": "paas-apps1-qapg"
+      },
+      "paas-apps2-qapg": {
+        "PEER_GATEWAY_HOST": "shard1.paas-apps2-qa.mesh-noprod.bancogalicia.com.ar",
+        "PEER_CLUSTER": "paas-apps2-qapg"
+      },
+      "paas-apps3-qapg": {
+        "PEER_GATEWAY_HOST": "shard1.paas-apps3-qa.mesh-noprod.bancogalicia.com.ar",
+        "PEER_CLUSTER": "paas-apps3-qapg"
       }
     },
     "prd": {
       "PEER_GATEWAY_HOST": "",
       "PEER_CLUSTER": "",
       "paas-apps1-prdpg": {
-        "PEER_GATEWAY_HOST": ""
+        "PEER_GATEWAY_HOST": "",
+        "PEER_CLUSTER": ""
       }
     }
   }

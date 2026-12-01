@@ -215,10 +215,12 @@ la tabla porque se derivan de los otros valores.
 Dentro del entorno puede haber un sub-bloque por **cluster**, y ese le gana al valor suelto del
 entorno. El cluster sale de la metadata `infrastructure.clusters.<entorno>` del namespace de
 nullplatform: es el cluster de OpenShift donde corre ese namespace en ese entorno. Se usa para que
-una instancia en EKS apunte su `PEER_GATEWAY_HOST` al shard que alcanza a *su* cluster de OCP, que
-en QAS y PRD no es el mismo para todos los namespaces. Si el namespace no declara la metadata, el
-entorno no figura en ella, o el sub-bloque trae la clave vacía, la resolución cae al valor del
-entorno como siempre. La cadena completa queda:
+una instancia en EKS apunte al OCP que le toca, que en QAS y PRD no es el mismo para todos los
+namespaces. El sub-bloque declara el par `PEER_GATEWAY_HOST` + `PEER_CLUSTER`: el shard por el que
+sale el tráfico y el cluster cuyo JWKS se valida son el mismo destino, y declarar uno sin el otro
+deja `PEER_JWKS_URL` vacío sin que nada falle. El resto de las claves sigue saliendo del entorno.
+Si el namespace no declara la metadata, el entorno no figura en ella, o el sub-bloque trae la clave
+vacía, la resolución cae al valor del entorno como siempre. La cadena completa queda:
 
 ```
 *_OVERRIDE  →  declarado en el workflow o el agente  →  bloque del cluster  →  bloque del entorno  →  global

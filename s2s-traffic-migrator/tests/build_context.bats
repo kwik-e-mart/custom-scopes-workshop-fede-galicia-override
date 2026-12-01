@@ -883,11 +883,13 @@ leer_vars_en() {  # <site> <environment> <nombres...>
   [[ "$output" == *"GATEWAY_NAMESPACE=ingress-ocp"* ]]
 }
 
-tabla_con_cluster() {  # <entorno> <cluster> <valor del cluster>
+tabla_con_cluster() {  # <entorno> <cluster> <valor del cluster> [<peer cluster>]
   local f="$BATS_TEST_TMPDIR/defaults-$1-$2.json"
-  jq --arg e "$1" --arg c "$2" --arg v "$3" \
+  jq --arg e "$1" --arg c "$2" --arg v "$3" --arg pc "${4:-}" \
     '.["aws-us-east-1"][$e].PEER_GATEWAY_HOST = "shard1.generico.example.ar"
-     | .["aws-us-east-1"][$e][$c] = {PEER_GATEWAY_HOST: $v}' \
+     | .["aws-us-east-1"][$e].PEER_CLUSTER = "generico"
+     | .["aws-us-east-1"][$e][$c] = ({PEER_GATEWAY_HOST: $v}
+         + (if $pc == "" then {} else {PEER_CLUSTER: $pc} end))' \
     "${BATS_TEST_DIRNAME}/../defaults.json" >"$f" || return 1
   printf %s "$f"
 }
@@ -984,7 +986,8 @@ leer_vars_meta() {  # <site> <entorno> <metadata json o ""> <tabla o ""> <nombre
 
 @test "la tabla declara el sub-bloque de cada cluster conocido de qas y prd" {
   local f="${BATS_TEST_DIRNAME}/../defaults.json"
-  [ "$(jq -r '.["aws-us-east-1"].qas["paas-apps1-qapg"] | type' "$f")" = "object" ]
+  [ "$(jq -r '.["aws-us-east-1"].qas | keys_unsorted - ["PEER_GATEWAY_HOST","PEER_CLUSTER"] | join(",")' "$f")" \
+    = "paas-apps1-qapg,paas-apps2-qapg,paas-apps3-qapg" ]
   [ "$(jq -r '.["aws-us-east-1"].prd["paas-apps1-prdpg"] | type' "$f")" = "object" ]
 }
 
@@ -996,8 +999,26 @@ leer_vars_meta() {  # <site> <entorno> <metadata json o ""> <tabla o ""> <nombre
   [[ "$output" == *"no se pudo leer"* ]]
 }
 
-@test "los sub-bloques por cluster solo declaran PEER_GATEWAY_HOST" {
+@test "los sub-bloques por cluster solo declaran el par del peer" {
   local f="${BATS_TEST_DIRNAME}/../defaults.json"
   [ "$(jq -r '[.[] | to_entries[] | select(.key != "global") | .value | to_entries[]
-               | select(.value | type == "object") | .value | keys[]] | unique | join(",")' "$f")" = "PEER_GATEWAY_HOST" ]
+               | select(.value | type == "object") | .value | keys[]] | unique | join(",")' "$f")" \
+    = "PEER_CLUSTER,PEER_GATEWAY_HOST" ]
+}
+
+@test "un sub-bloque con PEER_GATEWAY_HOST declara tambien su PEER_CLUSTER" {
+  local f="${BATS_TEST_DIRNAME}/../defaults.json"
+  [ "$(jq -r '[.[] | to_entries[] | select(.key != "global") | .value | to_entries[]
+               | select(.value | type == "object") | .value
+               | select((.PEER_GATEWAY_HOST // "") != "" and (.PEER_CLUSTER // "") == "")] | length' "$f")" = "0" ]
+}
+
+@test "en EKS el sub-bloque del cluster tambien elige el JWKS del peer" {
+  unset PEER_GATEWAY_HOST PEER_CLUSTER PEER_JWKS_URL
+  local t
+  t=$(tabla_con_cluster qas paas-apps2-qapg shard1.apps2.example.ar paas-apps2-qapg)
+  leer_vars_meta aws-us-east-1 qas '{"infrastructure":{"clusters":{"qas":"paas-apps2-qapg"}}}' "$t" PEER_JWKS_URL
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *":8080/paas-apps2-qapg/"* ]] || { echo "$output"; false; }
+  [[ "$output" != *"/generico/"* ]]
 }
