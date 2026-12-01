@@ -981,3 +981,9 @@ leer_vars_meta() {  # <site> <entorno> <metadata json o ""> <tabla o ""> <nombre
   [ "$status" -ne 0 ] || { echo "$output"; false; }
   [[ "$output" == *"no se pudo leer"* ]]
 }
+
+@test "la tabla declara el sub-bloque de cada cluster conocido de qas y prd" {
+  local f="${BATS_TEST_DIRNAME}/../defaults.json"
+  [ "$(jq -r '.["aws-us-east-1"].qas["paas-apps1-qapg"] | type' "$f")" = "object" ]
+  [ "$(jq -r '.["aws-us-east-1"].prd["paas-apps1-prdpg"] | type' "$f")" = "object" ]
+}

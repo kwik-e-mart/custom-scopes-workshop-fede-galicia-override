@@ -38,11 +38,17 @@
     },
     "qas": {
       "PEER_GATEWAY_HOST": "",
-      "PEER_CLUSTER": ""
+      "PEER_CLUSTER": "",
+      "paas-apps1-qapg": {
+        "PEER_GATEWAY_HOST": ""
+      }
     },
     "prd": {
       "PEER_GATEWAY_HOST": "",
-      "PEER_CLUSTER": ""
+      "PEER_CLUSTER": "",
+      "paas-apps1-prdpg": {
+        "PEER_GATEWAY_HOST": ""
+      }
     }
   }
 }

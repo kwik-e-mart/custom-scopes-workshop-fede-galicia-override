@@ -212,6 +212,18 @@ la dirección del peer y el cluster del que se arma `PEER_JWKS_URL`. Declarar un
 tabla, y un `*_OVERRIDE` le gana a todo. El ingreso local y la URL del JWKS del peer no están en
 la tabla porque se derivan de los otros valores.
 
+Dentro del entorno puede haber un sub-bloque por **cluster**, y ese le gana al valor suelto del
+entorno. El cluster sale de la metadata `infrastructure.clusters.<entorno>` del namespace de
+nullplatform: es el cluster de OpenShift donde corre ese namespace en ese entorno. Se usa para que
+una instancia en EKS apunte su `PEER_GATEWAY_HOST` al shard que alcanza a *su* cluster de OCP, que
+en QAS y PRD no es el mismo para todos los namespaces. Si el namespace no declara la metadata, el
+entorno no figura en ella, o el sub-bloque trae la clave vacía, la resolución cae al valor del
+entorno como siempre. La cadena completa queda:
+
+```
+*_OVERRIDE  →  declarado en el workflow o el agente  →  bloque del cluster  →  bloque del entorno  →  global
+```
+
 | clave | qué es |
 |---|---|
 | `PEER_GATEWAY_HOST` | host del registro de Istio que alcanza al ingreso del sustrato **opuesto**. Lo publica el `ServiceEntry` del chart del namespace y los dos valores tienen que coincidir. |
