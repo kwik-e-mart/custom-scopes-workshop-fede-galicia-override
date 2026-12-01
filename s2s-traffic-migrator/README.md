@@ -220,7 +220,9 @@ namespaces. El sub-bloque declara el par `PEER_GATEWAY_HOST` + `PEER_CLUSTER`: e
 sale el tráfico y el cluster cuyo JWKS se valida son el mismo destino, y declarar uno sin el otro
 deja `PEER_JWKS_URL` vacío sin que nada falle. El resto de las claves sigue saliendo del entorno.
 Si el namespace no declara la metadata, el entorno no figura en ella, o el sub-bloque trae la clave
-vacía, la resolución cae al valor del entorno como siempre. La cadena completa queda:
+vacía, la resolución cae al valor del entorno como siempre. En QAS ese valor es el par de
+`paas-apps1-qapg`, así que un namespace al que todavía no le cargaron la metadata sale por el
+shard 1: es el default elegido, no un descuido. La cadena completa queda:
 
 ```
 *_OVERRIDE  →  declarado en el workflow o el agente  →  bloque del cluster  →  bloque del entorno  →  global

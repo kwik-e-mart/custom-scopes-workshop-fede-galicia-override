@@ -823,9 +823,11 @@ leer_vars_en() {  # <site> <environment> <nombres...>
 
 @test "un placeholder vacio se comporta como no configurado y NO tapa el valor global" {
   unset PEER_GATEWAY_HOST
-  leer_vars_en openshift int PEER_JWKS_URL PEER_INGRESS_HOST
+  local t="$BATS_TEST_TMPDIR/placeholder-vacio.json"
+  jq '.openshift.int.PEER_CLUSTER = ""' "${BATS_TEST_DIRNAME}/../defaults.json" >"$t" || false
+  leer_vars_meta openshift int "" "$t" PEER_JWKS_URL PEER_INGRESS_HOST
   [ "$status" -eq 0 ] || { echo "$output"; false; }
-  [[ "$output" != *"PEER_JWKS_URL=http"* ]] || false
+  [[ "$output" != *"PEER_JWKS_URL=http"* ]] || { echo "$output"; false; }
   [[ "$output" == *"PEER_INGRESS_HOST=s2s.ms.wd.bancogalicia.com.ar"* ]]
 }
 
