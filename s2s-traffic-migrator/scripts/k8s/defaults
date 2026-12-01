@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
 
-DEFAULTS_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../defaults.json"
+DEFAULTS_FILE="${DEFAULTS_FILE-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../defaults.json}"
 
 if ! type -t default_del_sustrato >/dev/null 2>&1; then
-default_del_sustrato() {  # <site> <environment> <clave>
-  jq -r --arg s "$1" --arg e "$2" --arg k "$3" \
-    '[.[$s][$e][$k], .[$s]["global"][$k]] | map(select(. != null and . != "")) | first // empty' \
+default_del_sustrato() {  # <site> <environment> <cluster> <clave>
+  jq -r --arg s "$1" --arg e "$2" --arg c "$3" --arg k "$4" \
+    '[(.[$s][$e][$c] | if type == "object" then .[$k] else null end),
+      .[$s][$e][$k],
+      .[$s]["global"][$k]]
+     | map(select(. != null and . != "")) | first // empty' \
     "$DEFAULTS_FILE"
 }
 fi
 
 if ! type -t aplicar_defaults >/dev/null 2>&1; then
-aplicar_defaults() {  # <site> <environment> <clave...>
-  local site="$1" entorno="$2" clave valor
-  shift 2
+aplicar_defaults() {  # <site> <environment> <cluster> <clave...>
+  local site="$1" entorno="$2" cluster="$3" clave valor
+  shift 3
   for clave in "$@"; do
     [ -z "${!clave:-}" ] || continue
-    valor=$(default_del_sustrato "$site" "$entorno" "$clave") \
+    valor=$(default_del_sustrato "$site" "$entorno" "$cluster" "$clave") \
       || { log error "egress-interceptor: no se pudo leer $DEFAULTS_FILE."; return 1; }
     [ -n "$valor" ] || continue
     printf -v "$clave" '%s' "$valor"

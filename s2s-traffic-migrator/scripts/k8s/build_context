@@ -120,7 +120,10 @@ CLUSTER_LABEL="${CLUSTER_LABEL:-$SITE}"
 # valor —del workflow o del entorno del agente— le gana a la tabla, y los *_OVERRIDE le ganan a todo.
 ENVIRONMENT=$(printf %s "$NP_ACTION_CONTEXT" | jq -r '.notification.service.dimensions.environment // empty') \
   || ENVIRONMENT=""
-aplicar_defaults "$SITE" "$ENVIRONMENT" \
+NAMESPACE_CLUSTER=$(printf %s "$CONTEXT" | jq -r --arg e "$ENVIRONMENT" \
+  '.namespace.metadata?.infrastructure?.clusters?[$e]? // empty | strings' 2>/dev/null) \
+  || NAMESPACE_CLUSTER=""
+aplicar_defaults "$SITE" "$ENVIRONMENT" "$NAMESPACE_CLUSTER" \
   INGRESS_GATEWAY_NAME GATEWAY_NAMESPACE PEER_GATEWAY_HOST PEER_INGRESS_HOST PEER_CLUSTER APPS_DOMAIN
 INGRESS_GATEWAY_NAME="${INGRESS_GATEWAY_NAME:-s2s-ingress}"
 GATEWAY_NAMESPACE="${GATEWAY_NAMESPACE:-gateways}"
@@ -433,7 +436,7 @@ export GATEWAY_NAMESPACE CLUSTER_LABEL INGRESS_AUTHPOLICY VAULT_KV_CLUSTER APPS_
 export LOCAL_JWKS_URL KEYS_NAMESPACE PEER_JWKS_URL INGRESS_GATEWAY_NAME JWKS_SERVICE_NAME
 export EGRESS_AUTHPOLICY ISSUER_DOMAIN SIGLA INGRESS_AUTH_POLICY_ENABLED
 if [ -n "${DEFAULTS_APLICADOS:-}" ]; then
-  log info "egress-interceptor: defaults de $SITE/${ENVIRONMENT:-sin-entorno}:${DEFAULTS_APLICADOS}"
+  log info "egress-interceptor: defaults de $SITE/${ENVIRONMENT:-sin-entorno}${NAMESPACE_CLUSTER:+ (cluster $NAMESPACE_CLUSTER)}:${DEFAULTS_APLICADOS}"
 fi
 if [ -n "$OVERRIDES_ACTIVOS" ]; then
   log info "egress-interceptor: el entorno del agente pisa la configuración del workflow en:$OVERRIDES_ACTIVOS"
