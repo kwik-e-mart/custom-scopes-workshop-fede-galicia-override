@@ -4,7 +4,7 @@
     "subscriber": "https://api-subscriber-dev-kuad-toolkit-low.apps.paas-svc-prdpg.bancogalicia.com.ar"
   },
   "int": {
-    "publisher": "https://api-publisher-kuad-kuadrantorqs-int.apps.paas-dev.bancogalicia.com.ar",
+    "publisher": "https://api-publisher-kuad-kuadrantorqs-dev.apps.paas-dev.bancogalicia.com.ar",
     "subscriber": "https://api-subscriber-int-kuad-toolkit-low.apps.paas-svc-prdpg.bancogalicia.com.ar"
   },
   "qas": {
