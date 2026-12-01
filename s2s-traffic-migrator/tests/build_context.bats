@@ -987,3 +987,17 @@ leer_vars_meta() {  # <site> <entorno> <metadata json o ""> <tabla o ""> <nombre
   [ "$(jq -r '.["aws-us-east-1"].qas["paas-apps1-qapg"] | type' "$f")" = "object" ]
   [ "$(jq -r '.["aws-us-east-1"].prd["paas-apps1-prdpg"] | type' "$f")" = "object" ]
 }
+
+@test "un DEFAULTS_FILE vacio aborta en vez de caer a la tabla del repo" {
+  unset PEER_GATEWAY_HOST
+  CONTEXT="$(ctx)" NP_ACTION_CONTEXT="$(notif)" DEFAULTS_FILE="" \
+    run bash -c 'source "$1" >/dev/null; bash -c "$2"' _ "$BC" 'echo PEER_GATEWAY_HOST=$PEER_GATEWAY_HOST'
+  [ "$status" -ne 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"no se pudo leer"* ]]
+}
+
+@test "los sub-bloques por cluster solo declaran PEER_GATEWAY_HOST" {
+  local f="${BATS_TEST_DIRNAME}/../defaults.json"
+  [ "$(jq -r '[.[] | to_entries[] | select(.key != "global") | .value | to_entries[]
+               | select(.value | type == "object") | .value | keys[]] | unique | join(",")' "$f")" = "PEER_GATEWAY_HOST" ]
+}
